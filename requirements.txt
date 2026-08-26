@@ -1,0 +1,22 @@
+# Finance Guardian — Python dependencies
+#
+# NOTE: the data generator (scripts/generate.py) uses only the standard
+# library, so you can generate data before installing anything. The packages
+# below power the reconciliation engine, the API and the AI agent (Day 2+).
+
+# --- Core backend / API ---
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.7
+python-dotenv>=1.0
+
+# --- Data + matching ---
+pandas>=2.2
+rapidfuzz>=3.9
+
+# --- LLM / agent layer (provider-agnostic; Google Gemini is the default) ---
+google-generativeai>=0.8
+
+# --- Dev tooling ---
+pytest>=8.0
+ruff>=0.6
