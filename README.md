@@ -102,7 +102,7 @@ finance-guardian/
 
 ## Getting started
 
-**Prerequisites:** Python 3.10+, and (for later phases) Node.js LTS. See `SETUP.md` notes or the buildathon checklist.
+**Prerequisites:** Python 3.10+ (the reconciliation core and data generator are pure stdlib), and Node.js LTS for the dashboard added in Day 5.
 
 ```bash
 # 1. clone, then create a virtual environment
