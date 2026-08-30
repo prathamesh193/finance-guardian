@@ -1,14 +1,9 @@
-# Finance Guardian — Razorpay AI Buildathon 2026 Submission
+Finance Guardian 
 
-**Track 04 — AI Finance Controller** ("run the books and the cash position")
+Track 04 — AI Finance Controller
 
 Repo: https://github.com/prathamesh193/finance-guardian · License: MIT
 
-This file holds the three answers the submission form asks for, a 5-minute video
-script, a metrics snapshot, and clone/run instructions for the judges. Everything
-here is reproducible from the repo — no cherry-picked numbers.
-
----
 
 ## 1. Project Objectives — what it solves
 
@@ -42,16 +37,9 @@ with **zero LLM calls**, so a demo never hard-fails if an API is down.
 
 ---
 
-## 2. Video pitch (5 min)
+## 2. Video Pitch
 
 **Link:** _<paste your unlisted YouTube/Loom link here after recording>_
-
-<!-- SCRIPT_MARKER -->
-
-**Recording setup:** have the API running (`python scripts/serve.py`) and the
-dashboard open (`npm run dev` → localhost:5173). Screen-record at 1080p. Read the
-beats below in a calm, confident tone — the story is *"deterministic core you can
-trust + an AI investigator that can't lie to you."*
 
 **[0:00–0:30] The problem.**
 "Every merchant's money flows through payments, fees, taxes, settlements and
@@ -104,7 +92,6 @@ tolerances are justified empirically, not asserted. It's all reproducible from t
 repo with three commands. Finance Guardian: a deterministic core you can trust,
 and an AI investigator that can't lie to you. Thanks for watching."
 
----
 
 ## 3. Build challenges and technical obstacles
 
@@ -178,7 +165,7 @@ methodology in [`EVALUATION.md`](EVALUATION.md) (auto-generated, not hand-typed)
 
 ---
 
-## How a judge can clone and run it
+## How a to clone and run it
 
 **Prerequisites:** Python 3.8+ (the core, generator and agent are pure stdlib —
 no third-party packages needed to see the headline result) and Node.js LTS for
