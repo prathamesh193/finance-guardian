@@ -1,22 +1,23 @@
 # Finance Guardian — Python dependencies
 #
-# NOTE: the data generator (scripts/generate.py) uses only the standard
-# library, so you can generate data before installing anything. The packages
-# below power the reconciliation engine, the API and the AI agent (Day 2+).
+# The reconciliation core, data generator, and investigation agent are pure
+# standard library — you can generate data, reconcile, evaluate, and even run
+# live investigations (the agent uses urllib, not an SDK) with nothing installed
+# here. The packages below are only needed for the HTTP API + dashboard and for
+# dev tooling.
 
-# --- Core backend / API ---
+# --- API server (Day 5) ---
 fastapi>=0.115
 uvicorn[standard]>=0.32
-pydantic>=2.7
 python-dotenv>=1.0
-
-# --- Data + matching ---
-pandas>=2.2
-rapidfuzz>=3.9
-
-# --- LLM / agent layer (provider-agnostic; Google Gemini is the default) ---
-google-generativeai>=0.8
+# pydantic comes in transitively via fastapi; pinned here only for clarity.
+pydantic>=2.7
 
 # --- Dev tooling ---
 pytest>=8.0
 ruff>=0.6
+
+# --- Optional accelerators (NOT required; the code degrades gracefully) ---
+# rapidfuzz speeds up fuzzy UTR matching; without it, normalize.py falls back to
+# the stdlib difflib. Uncomment if you want the faster path (Python 3.9+):
+# rapidfuzz>=3.9

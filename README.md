@@ -61,7 +61,7 @@ It closes **one finance-operations loop end to end** — `payments → settlemen
 
 | Layer | Choice |
 |---|---|
-| Reconciliation core | Python (Decimal money, `rapidfuzz` for fuzzy matching) |
+| Reconciliation core | Python stdlib (Decimal money; `rapidfuzz` for fuzzy matching if installed, else `difflib`) |
 | API | FastAPI |
 | AI agent | Provider-agnostic (Google Gemini by default) |
 | Frontend | React + Vite + Tailwind + Recharts |
@@ -83,17 +83,29 @@ finance-guardian/
 │   │   ├── verifier.py           # arithmetic + refund + bank-amount checks
 │   │   ├── engine.py             # orchestration + record classification
 │   │   └── results.py            # result/report types, tiers, JSON export
-│   └── evaluation/               # measures the engine against ground truth
-│       ├── metrics.py            # precision/recall/F1 + cost-weighted safety metrics
-│       └── harness.py            # per-class scoring, seed sweeps, stress & sensitivity
+│   ├── evaluation/               # measures the engine against ground truth
+│   │   ├── metrics.py            # precision/recall/F1 + cost-weighted safety metrics
+│   │   └── harness.py            # per-class scoring, seed sweeps, stress & sensitivity
+│   └── agent/                    # the AI investigator (only touches the flagged tail)
+│       ├── tools.py              # 14 read-only deterministic tools the model may call
+│       ├── provider.py           # Gemini / OpenAI / mock / offline, stdlib-only
+│       ├── investigator.py       # evidence plan -> bounded tool loop -> verification
+│       ├── verification.py       # extracts every claim and checks it against facts
+│       ├── chat.py               # grounded Q&A over one record (same verification gate)
+│       └── audit.py              # hash-chained, tamper-evident event log
 ├── scripts/
 │   ├── generate.py               # CLI: build the dataset
 │   ├── reconcile.py              # CLI: run the engine, print the summary
-│   └── evaluate.py               # CLI: score everything, regenerate EVALUATION.md
+│   ├── evaluate.py               # CLI: score everything, regenerate EVALUATION.md
+│   └── investigate.py            # CLI: investigate the exception queue
 ├── tests/
 │   ├── test_generator.py         # determinism + ground-truth integrity
 │   ├── test_reconciliation.py    # per-anomaly contract + full-dataset agreement
-│   └── test_evaluation.py        # metric math + proof the scorer can detect failure
+│   ├── test_evaluation.py        # metric math + proof the scorer can detect failure
+│   └── test_agent.py             # tool correctness, audit tamper-evidence, and a
+│                                 #   hallucinating model that must be caught
+│   └── test_chat.py              # grounded chat answers + a fabricated chat reply
+│                                 #   that must be withheld and fall back to truth
 ├── data/                         # generated CSVs + ground_truth.json (git-ignored)
 ├── EVALUATION.md                 # auto-generated metrics report
 ├── requirements.txt
@@ -102,7 +114,7 @@ finance-guardian/
 
 ## Getting started
 
-**Prerequisites:** Python 3.10+ (the reconciliation core and data generator are pure stdlib), and Node.js LTS for the dashboard added in Day 5.
+**Prerequisites:** Python 3.8+ (the reconciliation core, data generator, and investigation agent are pure stdlib — no third-party packages required), and Node.js LTS for the dashboard added in Day 5.
 
 ```bash
 # 1. clone, then create a virtual environment
@@ -125,8 +137,24 @@ python scripts/reconcile.py
 # 5. score every decision against ground truth and regenerate EVALUATION.md
 python scripts/evaluate.py            # add --quick to skip the heavy benchmarks
 
-# 6. run the tests
+# 6. investigate the flagged tail. Works with no API key at all:
+python scripts/investigate.py --limit 5 --offline
+# with a key in .env (see .env.example), drop --offline to let the model reason:
+python scripts/investigate.py --limit 5
+# on the Gemini free tier (5 requests/minute), keep a live run small so it
+# doesn't trip the rate limit — the model needs one step to gather and one
+# to conclude, so use two steps over two records (<=4 requests):
+python scripts/investigate.py --limit 2 --max-steps 2
+# not sure which model your key can call? list them:
+python scripts/investigate.py --list-models
+
+# 7. run the tests
 python -m pytest        # or run each tests/test_*.py file directly
+
+# 8. launch the API + dashboard (Day 5)
+python scripts/serve.py               # serves the API at http://127.0.0.1:8000
+# in a second terminal, for the dashboard UI:
+cd frontend && npm install && npm run dev   # http://127.0.0.1:5173
 ```
 
 ## The dataset & ground truth
@@ -206,14 +234,94 @@ It should — so the project attacks its own numbers rather than presenting them
   both a ₹100 payment and a ₹2,00,000 payout. `EVALUATION.md` lists five such
   limitations in full.
 
+## The AI investigation layer
+
+The deterministic engine withholds roughly 5–10% of records. That queue is the
+only thing the LLM ever sees, and it is given no authority over the outcome.
+
+Each investigation runs in three stages. First a **deterministic evidence plan**
+keyed on the anomaly type gathers facts before the model is consulted at all —
+so the evidence is identical whether or not an API key is present. Then a
+**bounded tool loop** (default 3 steps) lets the model request more from a
+registry of 14 read-only tools; anything outside that registry is refused, and
+one of the tools is `compare_amounts`, which exists so the model has no excuse
+to do arithmetic in its head. Finally the model's prose passes through
+**claim verification**: every money figure, record identifier and conclusion is
+extracted and checked against the facts the tools actually returned.
+
+If any claim is unsupported or contradicted, the model's text is **discarded**
+and a deterministic finding is shown instead, with `withheld_reason` recorded.
+The user never sees an unverified number.
+
+Every step — each tool call, each model reply, each verification verdict —
+appends to a hash-chained audit log where each entry carries the SHA-256 of the
+one before it. Editing a payload, deleting an event, or reordering the log all
+break the chain, and `verify()` says which. Committed tests prove this: one
+seeds a model that fluently fabricates a rupee figure and a nonexistent
+settlement id, and asserts both are flagged, the finding is withheld, and the
+serialised output never claims to be verified.
+
+Because the fallback is a real answer rather than an error, **the system
+degrades instead of failing** — `python scripts/investigate.py --offline`
+produces correct findings with zero API calls.
+
+## The dashboard (Day 5)
+
+A FastAPI service (`backend/api/`) exposes the engine and agent over HTTP, and a
+React + Vite + Tailwind + Recharts dashboard (`frontend/`) reads it. The API owns
+no logic of its own — it calls the same `reconcile` and `Investigator` the CLI
+uses and serialises their existing output, so nothing here can drift from the
+tested code. Reconciliation runs once at startup and is cached; investigations
+default to the deterministic offline path (instant, no key needed), and any single
+record can be investigated **live** on demand from the UI.
+
+| Method | Route | Returns |
+|---|---|---|
+| GET | `/api/summary` | headline metrics and distributions |
+| GET | `/api/exceptions` | the full exception queue |
+| GET | `/api/investigations` | cached offline investigations |
+| GET | `/api/investigation/{id}` | one investigation |
+| GET | `/api/audit` | the hash-chained audit log + `chain_valid` |
+| POST | `/api/investigate/{id}?live=true` | a fresh live run for one record |
+| POST | `/api/chat/{id}` | a grounded, verified answer to a question about one record |
+
+```bash
+python scripts/serve.py                      # API at http://127.0.0.1:8000 (docs at /docs)
+cd frontend && npm install && npm run dev    # dashboard at http://127.0.0.1:5173
+```
+
+In development Vite proxies `/api` to the Python server. For a single-process
+demo, `npm run build` emits `frontend/dist`, which the API then serves at `/`.
+The dashboard shows the headline metrics, anomaly/resolution charts, the
+clickable exception queue, a per-record investigation drawer with the
+verification badge and tool-call evidence (plus a **Run live** button), and the
+audit trail with its chain-intact banner.
+
+### Investigation chat (Day 6)
+
+The investigation drawer includes a **grounded chat**: a controller can ask about
+a flagged record in plain language (*"why was this flagged?"*, *"what should a
+human check?"*) and get an answer held to the same contract as the investigator.
+Chat reuses the record's already-computed tool evidence, and every reply passes
+through the same `verify_finding` gate — so a chat answer can never state a figure
+or record id that isn't traceable to the computed data. Each answer is badged with
+its source (deterministic vs. model) and verification verdict; if a live model's
+text fails verification it is **withheld** and the deterministic answer is shown
+instead, with the reason. Offline (the default) the chat routes the question to the
+deterministic finding, so it works with no API key. Exposed at
+`POST /api/chat/{id}` with body `{question, history, live}`; `backend/agent/chat.py`
+holds the logic and is unit-tested independently of the API in
+`tests/test_chat.py` (including an adversarial model whose fabricated chat reply
+must be caught and withheld).
+
 ## Roadmap
 
 - [x] **Day 1** — Repo scaffold + seeded synthetic data generator with ground-truth labels & injected anomalies
 - [x] **Day 2** — Deterministic reconciliation engine + arithmetic verification + confidence tiers
 - [x] **Day 3** — Evaluation harness + metrics ([`EVALUATION.md`](EVALUATION.md))
-- [ ] **Day 4** — AI investigation agent + verification layer + audit trail
-- [ ] **Day 5** — FastAPI API + React dashboard
-- [ ] **Day 6** — Investigation chat UI + tests + polish
+- [x] **Day 4** — AI investigation agent + verification layer + hash-chained audit trail
+- [x] **Day 5** — FastAPI API + React dashboard
+- [x] **Day 6** — Investigation chat UI + verification tests
 - [ ] **Day 7** — Demo video + final metrics
 
 **Future work (beyond the buildathon):** forward cash forecasting, exception-learning from human resolutions, and a cross-system "financial truth graph".
