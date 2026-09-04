@@ -1,19 +1,3 @@
-"""Tamper-evident audit trail.
-
-A finance system's log is not just a debugging aid — it is the artifact an
-auditor reads to decide whether to trust a decision. A plain log file is weak
-evidence: anyone can edit a line after the fact and nothing reveals it.
-
-So every entry here carries the SHA-256 hash of the entry before it, forming a
-chain. Altering, deleting, or reordering any entry breaks every hash downstream,
-and :meth:`AuditLog.verify` reports exactly where the break is. That turns
-"trust me, this is what happened" into something checkable.
-
-The log records *both* deterministic engine decisions and every LLM interaction
-(prompt, raw response, which tools were called, and whether each claim survived
-verification), so an investigation can be replayed end to end.
-"""
-
 from __future__ import annotations
 
 import hashlib

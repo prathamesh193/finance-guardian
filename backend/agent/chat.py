@@ -1,18 +1,3 @@
-"""Grounded Q&A over a single investigated record.
-
-The dashboard's investigation drawer lets a controller *ask* about a flagged
-record in natural language. Those questions are answered under the same contract
-as the investigator: the model may phrase the answer, but every figure and
-identifier it states is verified against the tool output that was actually
-computed. If the answer can't be traced, the model's text is withheld and a
-deterministic answer is returned instead — so a chat reply can never smuggle in
-an unverified number.
-
-The core, :func:`answer_chat`, takes plain data (evidence, known ids, a provider)
-rather than the FastAPI service, so it is unit-testable with a MockProvider and
-needs no network.
-"""
-
 from __future__ import annotations
 
 import json

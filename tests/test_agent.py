@@ -1,16 +1,3 @@
-"""Tests for the investigation agent — all offline, no network, no API key.
-
-The tests that matter most are the adversarial ones. It is easy to build an agent
-that looks impressive when the model behaves; the question a finance reviewer will
-ask is what happens when it *misbehaves*. So a :class:`MockProvider` is used to
-simulate a model that fabricates a figure, cites a record that does not exist, and
-declares a broken settlement clean — and each case asserts the finding is caught
-and withheld.
-
-Run:  python -m pytest tests/test_agent.py
-  or:  python tests/test_agent.py
-"""
-
 from __future__ import annotations
 
 import os

@@ -1,26 +1,3 @@
-"""The investigation agent: bounded autonomy over the exception tail.
-
-How a single investigation runs:
-
-1. **Deterministic evidence first.** Before the model is consulted at all, an
-   evidence plan chosen from the record's anomaly type runs against the tools. So
-   the agent never reasons from a blank slate, and an investigation still produces
-   something useful when there is no LLM available.
-2. **A bounded tool-calling loop.** The model may then request further tools, one
-   per turn, up to ``max_steps``. It replies in JSON — either a tool request or a
-   final finding. It cannot loop forever, cannot call anything outside the
-   registry, and cannot mutate data.
-3. **Verification before presentation.** The finding is checked claim-by-claim
-   against the facts the tools actually produced. Only a fully traceable finding
-   is presented as authoritative; anything unsupported or contradicted is withheld
-   and replaced by the deterministic explanation, with the reason recorded.
-4. **Everything is audited.** Prompt, response, each tool call, and the
-   verification verdict all land in the hash-chained log.
-
-The result is an agent whose *usefulness* depends on the LLM but whose
-*correctness* does not.
-"""
-
 from __future__ import annotations
 
 import json
@@ -77,7 +54,7 @@ class ToolCallRecord:
     tool: str
     args: dict
     result: dict
-    requested_by: str = "plan"      # "plan" (deterministic) or "model"
+    requested_by: str = "plan"      
     why: str = ""
 
     def as_dict(self) -> dict:

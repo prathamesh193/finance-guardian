@@ -1,28 +1,3 @@
-"""Verify what the model said against what is actually true.
-
-This is the layer that makes an LLM acceptable in a finance workflow. The agent
-produces prose; prose is persuasive whether or not it is correct. So before any
-finding is shown to a human, every factual claim in it is extracted and checked
-against the deterministic tool output that was actually computed.
-
-Three claim types are checked:
-
-* **Money amounts** — must appear in the verified fact set (the values the tools
-  returned). A figure the model produced on its own is *unsupported*, and in
-  finance an unsupported figure is indistinguishable from a fabricated one.
-* **Record identifiers** — must exist in the dataset. A reference to a payment or
-  settlement that does not exist is a hard failure, not a rounding issue.
-* **Conclusion direction** — a narrative that declares a record clean when the
-  deterministic engine flagged it is a contradiction, regardless of how fluent it
-  reads.
-
-Deliberate design choice on what counts as a money claim: only figures carrying a
-currency marker, thousands separator, or two decimal places. Bare small integers
-("2 payments", "3 days later") are prose, not arithmetic, and flagging them would
-generate noise that trains a reviewer to ignore this layer — the worst possible
-outcome for a safety mechanism.
-"""
-
 from __future__ import annotations
 
 import re

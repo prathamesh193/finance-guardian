@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { Pill, Spinner } from "./ui.jsx";
 import Finding, { ToolCall } from "./Finding.jsx";
 import ChatPanel from "./ChatPanel.jsx";
+import { X, Sparkles, Wrench } from "lucide-react";
 
 // Slide-over drawer for one exception record. Loads the deterministic (offline)
 // investigation immediately, and can run a live model investigation on demand.
@@ -55,20 +56,27 @@ export default function DetailPanel({ recordId, onClose }) {
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-ink/20 backdrop-blur-[1px] transition-opacity"
+        className="fixed inset-0 z-40 bg-ink/20 backdrop-blur-[2px] transition-opacity duration-200"
         onClick={onClose}
       />
       <aside
-        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col bg-canvas shadow-drawer transition-transform ${
-          open ? "translate-x-0" : "translate-x-full"
+        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col bg-canvas shadow-drawer transition-transform duration-300 ease-out ${
+          open ? "animate-slide-in-right" : "translate-x-full"
         }`}
       >
         <PanelHeader recordId={recordId} inv={inv} onClose={onClose} />
-        <div className="flex-1 space-y-5 overflow-auto px-6 py-5">
-          {loading && <Spinner label="Loading investigation…" />}
+        <div className="flex-1 space-y-5 overflow-auto scroll-slim px-6 py-5">
+          {loading && (
+            <div className="space-y-3">
+              <div className="skeleton h-4 w-32 rounded" />
+              <div className="skeleton h-24 w-full rounded-lg" />
+              <div className="skeleton h-4 w-48 rounded" />
+              <div className="skeleton h-16 w-full rounded-lg" />
+            </div>
+          )}
           {error && (
-            <div className="rounded-lg border border-withheld/30 bg-withheld/[0.06] p-4 text-sm text-withheld">
-              Couldn’t load this record: {error}
+            <div className="animate-fade-in rounded-lg border border-withheld/30 bg-withheld/[0.06] p-4 text-sm text-withheld">
+              Couldn't load this record: {error}
             </div>
           )}
           {inv && <Body recordId={recordId} inv={inv} live={live} liveError={liveError} running={running} onRunLive={runLive} />}
@@ -96,18 +104,19 @@ function PanelHeader({ recordId, inv, onClose }) {
       </div>
       <button
         onClick={onClose}
-        className="rounded-lg border border-line bg-canvas px-2.5 py-1 text-sm text-muted hover:text-ink"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-canvas text-muted transition-colors hover:bg-line/60 hover:text-ink"
         aria-label="Close"
       >
-        Close
+        <X className="h-4 w-4" />
       </button>
     </div>
   );
 }
 
-function SubHead({ children }) {
+function SubHead({ children, icon: Icon }) {
   return (
-    <h3 className="mb-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+    <h3 className="mb-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+      {Icon && <Icon className="h-3.5 w-3.5 text-guardian/60" />}
       {children}
     </h3>
   );
@@ -123,7 +132,7 @@ function Body({ recordId, inv, live, liveError, running, onRunLive }) {
       </section>
 
       <section>
-        <SubHead>Evidence · {inv.tool_calls?.length || 0} tool calls</SubHead>
+        <SubHead icon={Wrench}>Evidence · {inv.tool_calls?.length || 0} tool calls</SubHead>
         {inv.tool_calls?.length ? (
           <div className="space-y-2">
             {inv.tool_calls.map((c, i) => (
@@ -138,7 +147,7 @@ function Body({ recordId, inv, live, liveError, running, onRunLive }) {
       <section className="rounded-xl border border-model/25 bg-model/[0.04] p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <SubHead>Live AI investigation</SubHead>
+            <SubHead icon={Sparkles}>Live AI investigation</SubHead>
             <p className="text-xs text-muted">
               Runs the model against the same verified tools. Findings are
               checked claim-by-claim before being shown. Can take 60–90s on the free tier.
@@ -147,7 +156,7 @@ function Body({ recordId, inv, live, liveError, running, onRunLive }) {
           <button
             onClick={onRunLive}
             disabled={running}
-            className="shrink-0 rounded-lg bg-model px-3.5 py-2 text-sm font-semibold text-white shadow-card transition hover:bg-model/90 disabled:opacity-60"
+            className="shrink-0 rounded-lg bg-model px-3.5 py-2 text-sm font-semibold text-white shadow-card transition-all duration-200 hover:bg-model/90 hover:shadow-card-hover disabled:opacity-60"
           >
             {running ? "Running…" : "Run live"}
           </button>
@@ -160,14 +169,14 @@ function Body({ recordId, inv, live, liveError, running, onRunLive }) {
         )}
 
         {liveError && (
-          <div className="mt-3 rounded-lg border border-amber/30 bg-amber/[0.06] p-3 text-sm text-amber">
-            The live run didn’t complete ({liveError}). The deterministic finding
+          <div className="mt-3 animate-fade-in rounded-lg border border-amber/30 bg-amber/[0.06] p-3 text-sm text-amber">
+            The live run didn't complete ({liveError}). The deterministic finding
             above still stands — nothing was lost.
           </div>
         )}
 
         {liveInv && (
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 animate-fade-in space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
               <Pill tone="neutral">{live.provider}</Pill>
               <span className="nums">{live.elapsed_seconds}s</span>
